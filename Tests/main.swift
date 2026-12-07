@@ -119,5 +119,10 @@ let bat = parseTelemetry(["ExternalConnected": false, "CurrentCapacity": 64,
 check(bat.adapterRatedW == nil && bat.adapterLoadPct == nil && !bat.external, "on battery: adapter fields absent")
 check(parseTelemetry(["CurrentCapacity": 50]) == nil, "no telemetry dictionary gives nil")
 
+// DDC packets: brightness (standard source 0x51) and the LG input switch (source 0x50).
+check(ddcSetPacket(code: 0x10, value: 50) == [0x84, 0x03, 0x10, 0x00, 0x32, 0x9A], "ddc: brightness packet")
+check(ddcSetPacket(code: 0xF4, value: 0x90, source: 0x50) == [0x84, 0x03, 0xF4, 0x00, 0x90, 0xDD], "ddc: LG HDMI 1 packet")
+check(ddcSetPacket(code: 0x10, value: 0x1234)[3...4] == [0x12, 0x34], "ddc: 16-bit value is big endian")
+
 print(failed == 0 ? "ALL PASSED" : "\(failed) FAILED")
 exit(failed == 0 ? 0 : 1)

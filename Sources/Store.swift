@@ -77,6 +77,8 @@ final class PowerStore: ObservableObject {
     private var ddcDevices: [(av: CFTypeRef, max: Int)] = []     // touched on ddcQueue only
     private var pendingPercent: Double?                          // touched on the main thread only
     private var lastBrightnessWrite = Date.distantPast
+    private(set) var canSwitchInput = false       // an LG monitor answered, so the "hand over to HDMI 1" button is shown
+    private(set) var switchFailed = false
     let keyboardLock = KeyboardLock()
     var lockRemaining: Int { max(Int(lockDeadline.timeIntervalSinceNow.rounded(.up)), 0) }
     private var lockDeadline = Date.distantPast      // the failsafe counts real time, not timer ticks
@@ -190,12 +192,26 @@ final class PowerStore: ObservableObject {
         ddcQueue.async { [weak self] in
             let found = ExternalDisplay.services().compactMap { av in ExternalDisplay.read(av).map { (av: av, max: $0.max, cur: $0.current) } }
             self?.ddcDevices = found.map { (av: $0.av, max: $0.max) }
+            let lg = !found.isEmpty && ExternalDisplay.hasLG()
             let percent = found.first.map { Double($0.cur) * 100 / Double($0.max) }
             DispatchQueue.main.async {
-                guard let self, Date().timeIntervalSince(self.lastBrightnessWrite) > 2 else { return }   // a slider move is newer than this read
+                guard let self else { return }
+                self.canSwitchInput = lg
+                guard Date().timeIntervalSince(self.lastBrightnessWrite) > 2 else { self.objectWillChange.send(); return }   // a slider move is newer than this read
                 self.brightness = percent
                 self.objectWillChange.send()
             }
+        }
+    }
+
+    /// Hands the screen to whatever is on HDMI 1. Shows a hint when no monitor accepted the command.
+    func switchMonitorToHdmi1() {
+        switchFailed = false
+        ddcQueue.async { [weak self] in
+            guard let self else { return }
+            var ok = false
+            for d in self.ddcDevices where ExternalDisplay.switchToHdmi1LG(d.av) { ok = true }
+            DispatchQueue.main.async { self.switchFailed = !ok; self.objectWillChange.send() }
         }
     }
 

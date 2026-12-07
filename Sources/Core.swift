@@ -264,3 +264,14 @@ final class BatteryReader {
         }, ctx, &note)
     }
 }
+
+// MARK: DDC/CI packets
+
+/// DDC/CI "set VCP feature" packet: length, opcode 0x03, code, 16-bit value, checksum.
+/// `source` is the I2C sub-address the packet is sent from (0x51 is the standard one, LG's vendor commands use 0x50);
+/// the checksum starts from the destination address 0x6E XOR the source.
+func ddcSetPacket(code: UInt8, value: UInt16, source: UInt8 = 0x51) -> [UInt8] {
+    var pkt: [UInt8] = [0x84, 0x03, code, UInt8(value >> 8), UInt8(value & 0xFF)]
+    pkt.append(pkt.reduce(UInt8(0x6E) ^ source, ^))
+    return pkt
+}

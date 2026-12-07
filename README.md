@@ -25,6 +25,7 @@ The tooltip says the same in words. The pulse stops while the display sleeps or 
   - *Заборона сну*: keeps the display and Mac awake (IOPMAssertion), released on quit.
   - *Очищення клавіатури*: swallows every key (event tap) for at most 2 minutes so the keys can be wiped; mouse and trackpad keep working. Releases itself on timeout, sleep and user switch. Needs the Accessibility permission.
   - *Яскравість зовнішнього монітора*: slider over DDC/CI, shown only if a monitor answers. Uses private IOAVService calls, so it may stop working after a macOS update.
+  - *Віддати монітор → HDMI 1*: shown under the slider only if an LG monitor (EDID vendor `GSM`) answers. Sends LG's vendor command (VCP `0xF4` = `0x90`, sub-address `0x50`; the standard input select `0x60` is ignored by LG). One way only: a monitor does not listen on an input without signal, so switching back is done with its joystick or from the device on HDMI 1. Ported from the [Linux version](https://github.com/YunkoRoman/PowerWidget-linux); verified there on an LG WK95U, not yet on a Mac.
 - **Буфер:** clipboard history, on by default. Text only, up to 20 entries, newest first, with the source app. Password-manager copies (concealed/transient pasteboard types) are skipped.
   - Saved to `~/Library/Application Support/PowerWidget/clipboard.json` (file 0600, folder 0700, excluded from Time Machine), so it survives restarts. The text is stored unencrypted. "Очистити історію" / "Видалити збережену історію" removes the entries and the file.
   - A separate search window opens with a global shortcut (default `⇧⌘V`): type to search, ↑/↓ choose, Enter (or a click) opens an action menu: Вставити (`O`), Вставити як звичайний текст (`P`), Видалити (`Delete`). Paste presses ⌘V in the app the window was opened from (needs Accessibility).
@@ -54,7 +55,7 @@ Sources/Tools.swift       keyboard lock (CGEventTap)
 Sources/Display.swift     DDC brightness
 Sources/SMC.c / SMC.h     AppleSMC float reads
 Sources/main.swift        status item, pulsing dot, app delegate
-Tests/main.swift          55 checks
+Tests/main.swift          58 checks
 Tools/                    make-icon.swift, make-signing-cert.sh, measure.sh
 docs/                     design notes and decisions
 ```

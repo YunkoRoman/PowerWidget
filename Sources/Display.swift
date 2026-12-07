@@ -1,5 +1,6 @@
 import Foundation
 import IOKit
+import CoreGraphics
 
 /// Brightness of external monitors over DDC/CI (VCP code 0x10), through the private IOAVService calls Apple Silicon Macs use.
 /// Private API: if a macOS update removes it, the feature simply reports "not available".
@@ -29,7 +30,7 @@ enum ExternalDisplay {
         return out
     }
 
-    private static func checksum(_ bytes: [UInt8]) -> UInt8 { bytes.reduce(UInt8(0x6E ^ 0x51), ^) }
+    private static func checksum(_ bytes: [UInt8]) -> UInt8 { bytes.reduce(UInt8(0x6E ^ 0x51), ^) }   // read requests only
 
     /// Current and maximum brightness, or nil when the monitor does not answer.
     static func read(_ av: CFTypeRef) -> (current: Int, max: Int)? {
@@ -47,9 +48,24 @@ enum ExternalDisplay {
     @discardableResult
     static func write(_ av: CFTypeRef, value: Int) -> Bool {
         guard let f = fns else { return false }
-        let v = UInt16(max(0, min(value, 0xFFFF)))
-        var pkt: [UInt8] = [0x84, 0x03, 0x10, UInt8(v >> 8), UInt8(v & 0xFF)]
-        pkt.append(checksum(pkt))
+        let pkt = ddcSetPacket(code: 0x10, value: UInt16(max(0, min(value, 0xFFFF))))
         return f.2(av, 0x37, 0x51, pkt, UInt32(pkt.count)) == KERN_SUCCESS
+    }
+
+    /// LG ignores the standard input select (VCP 0x60). Its vendor command 0xF4 = 0x90 (HDMI 1), sent from sub-address 0x50, works on
+    /// the LG WK95U. One way only: a monitor does not listen on an input that has no signal, so there is no matching "back".
+    @discardableResult
+    static func switchToHdmi1LG(_ av: CFTypeRef) -> Bool {
+        guard let f = fns else { return false }
+        let pkt = ddcSetPacket(code: 0xF4, value: 0x90, source: 0x50)
+        return f.2(av, 0x37, 0x50, pkt, UInt32(pkt.count)) == KERN_SUCCESS
+    }
+
+    /// True if an external display made by LG (EDID vendor "GSM") is connected.
+    static func hasLG() -> Bool {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16)
+        var n: UInt32 = 0
+        guard CGGetOnlineDisplayList(16, &ids, &n) == .success else { return false }
+        return ids.prefix(Int(n)).contains { CGDisplayIsBuiltin($0) == 0 && CGDisplayVendorNumber($0) == 0x1E6D }
     }
 }
