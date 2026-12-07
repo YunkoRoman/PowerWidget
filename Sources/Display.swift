@@ -45,13 +45,37 @@ enum ExternalDisplay {
         return (cur, maxV)
     }
 
+    /// DDC/CI capabilities string (opcode 0xF3), read in fragments of up to 32 bytes. nil when the monitor does not answer.
+    static func capabilities(_ av: CFTypeRef) -> String? {
+        guard let f = fns else { return nil }
+        var out: [UInt8] = []
+        var offset = 0
+        while offset < 2048 {
+            var req: [UInt8] = [0x83, 0xF3, UInt8(offset >> 8), UInt8(offset & 0xFF)]
+            req.append(checksum(req))
+            var chunk: [UInt8]?
+            for _ in 0..<3 {                                   // a busy monitor sometimes drops a fragment: retry
+                guard f.2(av, 0x37, 0x51, req, UInt32(req.count)) == KERN_SUCCESS else { continue }
+                usleep(60_000)
+                var buf = [UInt8](repeating: 0, count: 40)
+                guard f.1(av, 0x37, 0x51, &buf, 40) == KERN_SUCCESS, buf[1] & 0x80 != 0, buf[2] == 0xE3 else { continue }
+                let len = Int(buf[1] & 0x7F)
+                guard len >= 3, len + 2 <= buf.count, Int(buf[3]) << 8 | Int(buf[4]) == offset else { continue }
+                chunk = Array(buf[5..<(len + 2)])
+                break
+            }
+            guard let c = chunk else { return out.isEmpty ? nil : String(decoding: out.prefix { $0 != 0 }, as: UTF8.self) }
+            if c.isEmpty { break }
+            out += c
+            offset += c.count
+        }
+        return out.isEmpty ? nil : String(decoding: out.prefix { $0 != 0 }, as: UTF8.self)
+    }
+
     /// Current and maximum brightness, or nil when the monitor does not answer.
     static func read(_ av: CFTypeRef) -> (current: Int, max: Int)? {
         readVCP(av, code: 0x10).flatMap { $0.max > 0 ? $0 : nil }
     }
-
-    /// Active input source (VCP 0x60: 0x0F/0x10 DisplayPort, 0x11/0x12 HDMI, 0x1B USB-C), or nil.
-    static func readInput(_ av: CFTypeRef) -> Int? { readVCP(av, code: 0x60)?.current }
 
     @discardableResult
     static func write(_ av: CFTypeRef, value: Int) -> Bool {
@@ -60,8 +84,8 @@ enum ExternalDisplay {
         return f.2(av, 0x37, 0x51, pkt, UInt32(pkt.count)) == KERN_SUCCESS
     }
 
-    /// LG ignores the standard input select (VCP 0x60). Its vendor command 0xF4 (0x90 = HDMI 1, see `lgSwitchTarget`), sent from
-    /// sub-address 0x50, works on the LG WK95U. The monitor only hears the Mac while the Mac's own input is active.
+    /// LG ignores the standard input select (VCP 0x60). Its vendor command 0xF4 (0x90 = HDMI 1, 0x91 = HDMI 2, see `lgInputValue`), sent from
+    /// sub-address 0x50, works on the LG WK95U. The monitor may only hear the Mac while the Mac's own input is active.
     @discardableResult
     static func switchLG(_ av: CFTypeRef, value: UInt16) -> Bool {
         guard let f = fns else { return false }

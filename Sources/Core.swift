@@ -278,11 +278,18 @@ func ddcSetPacket(code: UInt8, value: UInt16, source: UInt8 = 0x51) -> [UInt8] {
 
 // MARK: monitor input
 
-/// Standard VCP 0x60 input values.
+/// Input ports a monitor lists in its DDC capabilities string: `... 60(11 12 0F 10) ...` are standard VCP 0x60 values.
+func parseCapsInputs(_ caps: String) -> [Int] {
+    guard let r = caps.range(of: #"\b60\(([0-9A-Fa-f ]*)\)"#, options: .regularExpression) else { return [] }
+    let inner = caps[r].dropFirst(3).dropLast()
+    return inner.split(separator: " ").compactMap { Int($0, radix: 16) }
+}
+
+/// Short name of a standard VCP 0x60 input value.
 func monitorInputName(_ v: Int) -> String {
     switch v {
-    case 0x0F: return "DisplayPort 1"
-    case 0x10: return "DisplayPort 2"
+    case 0x0F: return "DP 1"
+    case 0x10: return "USB-C"      // LG lists its USB-C (DisplayPort alt mode) input as the second DisplayPort
     case 0x11: return "HDMI 1"
     case 0x12: return "HDMI 2"
     case 0x1B: return "USB-C"
@@ -290,12 +297,14 @@ func monitorInputName(_ v: Int) -> String {
     }
 }
 
-/// LG vendor command (VCP 0xF4) that selects the opposite side of the cable pair: from an HDMI input back to the Mac's own input,
-/// from anything else to HDMI 1. `macInput` is the last standard input value seen while it was not HDMI (what the Mac is plugged into).
-/// Vendor values: 0x90 HDMI 1, 0x91 HDMI 2, 0xD0 DisplayPort, 0xD1 USB-C / second DisplayPort.
-func lgSwitchTarget(current: Int?, macInput: Int) -> (value: UInt16, label: String, input: Int) {
-    if let c = current, c == 0x11 || c == 0x12 {
-        return (macInput == 0x0F ? 0xD0 : 0xD1, monitorInputName(macInput), macInput)
+/// LG vendor value (VCP 0xF4) that selects the given standard input; nil if unknown.
+/// The standard input write (VCP 0x60) is ignored by LG, and so is the standard read (it answers a fixed value whatever is plugged in).
+func lgInputValue(_ v: Int) -> UInt16? {
+    switch v {
+    case 0x11: return 0x90
+    case 0x12: return 0x91
+    case 0x0F: return 0xD0
+    case 0x10: return 0xD1
+    default: return nil
     }
-    return (0x90, monitorInputName(0x11), 0x11)
 }

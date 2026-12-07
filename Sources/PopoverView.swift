@@ -155,15 +155,17 @@ struct PopoverView: View {
                     }
                     hint("Керує монітором через DDC (приватний інтерфейс macOS). Працює не з усіма моніторами та кабелями.")
                     if store.canSwitchInput {
-                        let target = store.switchTarget
-                        if let cur = store.activeInput {
-                            hint("Зараз активний вхід: \(monitorInputName(cur)).")
+                        Text("Вхід монітора").font(.system(size: 13)).padding(.top, 4)
+                        HStack(spacing: 8) {
+                            ForEach(store.monitorInputs, id: \.self) { input in
+                                Button(monitorInputName(input)) { store.switchMonitor(to: input) }
+                            }
                         }
-                        Button("Перемкнути монітор → \(target.label)") { store.switchMonitorInput() }.controlSize(.small).padding(.top, 2)
+                        .controlSize(.small)
                         if store.switchFailed {
                             Text("Монітор не прийняв команду перемикання.").font(.system(size: 11)).foregroundStyle(Palette.ember)
                         }
-                        hint("Назад монітор слухається лише поки активний вхід цього Mac: якщо не відповідає, використайте джойстик монітора.")
+                        hint("Монітор не повідомляє, який вхід активний. Якщо він не слухається з іншого входу, поверніть його джойстиком монітора.")
                     }
                 }
                 .padding(.vertical, 8)

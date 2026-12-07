@@ -124,11 +124,12 @@ check(ddcSetPacket(code: 0x10, value: 50) == [0x84, 0x03, 0x10, 0x00, 0x32, 0x9A
 check(ddcSetPacket(code: 0xF4, value: 0x90, source: 0x50) == [0x84, 0x03, 0xF4, 0x00, 0x90, 0xDD], "ddc: LG HDMI 1 packet")
 check(ddcSetPacket(code: 0x10, value: 0x1234)[3...4] == [0x12, 0x34], "ddc: 16-bit value is big endian")
 
-// Opposite input: DisplayPort -> HDMI 1, HDMI -> back to the Mac's input.
-check(lgSwitchTarget(current: 0x0F, macInput: 0x0F).value == 0x90, "switch: from DisplayPort goes to HDMI 1")
-check(lgSwitchTarget(current: 0x11, macInput: 0x0F).value == 0xD0 && lgSwitchTarget(current: 0x11, macInput: 0x0F).label == "DisplayPort 1", "switch: from HDMI back to DisplayPort")
-check(lgSwitchTarget(current: 0x12, macInput: 0x1B).value == 0xD1, "switch: from HDMI 2 back to USB-C")
-check(lgSwitchTarget(current: nil, macInput: 0x0F).value == 0x90, "switch: unknown input goes to HDMI 1")
+// Monitor inputs from the capabilities string (the real WK95U answer, with the trailing garbage cut off by the reader).
+let caps = "(prot(monitor)type(lcd)model(WK95U)cmds(01 02 03 0C E3 F3)vcp(02 04 10 12 14(05 08 0B ) 60(11 12 0F 10 ) AC F4 F5(01 02))mccs_ver(2.1))"
+check(parseCapsInputs(caps) == [0x11, 0x12, 0x0F, 0x10], "caps: inputs listed by the monitor")
+check(parseCapsInputs("(vcp(10 12))").isEmpty && parseCapsInputs("").isEmpty, "caps: no input list")
+check(parseCapsInputs("vcp(160(AA) 60(0F))") == [0x0F], "caps: only the real 60 feature")
+check([0x11, 0x12, 0x0F, 0x10].compactMap(lgInputValue) == [0x90, 0x91, 0xD0, 0xD1] && lgInputValue(0x1B) == nil, "lg: vendor input values")
 
 print(failed == 0 ? "ALL PASSED" : "\(failed) FAILED")
 exit(failed == 0 ? 0 : 1)
