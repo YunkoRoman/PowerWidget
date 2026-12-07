@@ -129,7 +129,7 @@ let caps = "(prot(monitor)type(lcd)model(WK95U)cmds(01 02 03 0C E3 F3)vcp(02 04 
 check(parseCapsInputs(caps) == [0x11, 0x12, 0x0F, 0x10], "caps: inputs listed by the monitor")
 check(parseCapsInputs("(vcp(10 12))").isEmpty && parseCapsInputs("").isEmpty, "caps: no input list")
 check(parseCapsInputs("vcp(160(AA) 60(0F))") == [0x0F], "caps: only the real 60 feature")
-check([0x11, 0x12, 0x0F, 0x10].compactMap(lgInputValue) == [0x90, 0x91, 0xD0, 0xD1] && lgInputValue(0x1B) == nil, "lg: vendor input values")
+check([0x11, 0x12, 0x0F, 0x10].compactMap(lgInputValue) == [0x90, 0x91, 0xD0] && lgInputValue(0x1B) == nil, "lg: vendor input values, phantom 0x10 skipped")
 
 print(failed == 0 ? "ALL PASSED" : "\(failed) FAILED")
 exit(failed == 0 ? 0 : 1)

@@ -289,7 +289,7 @@ func parseCapsInputs(_ caps: String) -> [Int] {
 func monitorInputName(_ v: Int) -> String {
     switch v {
     case 0x0F: return "DP 1"
-    case 0x10: return "USB-C"      // LG lists its USB-C (DisplayPort alt mode) input as the second DisplayPort
+    case 0x10: return "DP 2"
     case 0x11: return "HDMI 1"
     case 0x12: return "HDMI 2"
     case 0x1B: return "USB-C"
@@ -297,14 +297,14 @@ func monitorInputName(_ v: Int) -> String {
     }
 }
 
-/// LG vendor value (VCP 0xF4) that selects the given standard input; nil if unknown.
+/// LG vendor value (VCP 0xF4) that selects the given standard input; nil if unknown. 0x10 is deliberately absent: the WK95U lists
+/// a second DisplayPort in its capabilities but has none (HDMI x2, one DisplayPort, headphone out), so no button for it.
 /// The standard input write (VCP 0x60) is ignored by LG, and so is the standard read (it answers a fixed value whatever is plugged in).
 func lgInputValue(_ v: Int) -> UInt16? {
     switch v {
     case 0x11: return 0x90
     case 0x12: return 0x91
     case 0x0F: return 0xD0
-    case 0x10: return 0xD1
     default: return nil
     }
 }
