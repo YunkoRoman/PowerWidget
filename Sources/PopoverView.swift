@@ -155,11 +155,15 @@ struct PopoverView: View {
                     }
                     hint("Керує монітором через DDC (приватний інтерфейс macOS). Працює не з усіма моніторами та кабелями.")
                     if store.canSwitchInput {
-                        Button("Віддати монітор → HDMI 1") { store.switchMonitorToHdmi1() }.controlSize(.small).padding(.top, 4)
+                        let target = store.switchTarget
+                        if let cur = store.activeInput {
+                            hint("Зараз активний вхід: \(monitorInputName(cur)).")
+                        }
+                        Button("Перемкнути монітор → \(target.label)") { store.switchMonitorInput() }.controlSize(.small).padding(.top, 2)
                         if store.switchFailed {
                             Text("Монітор не прийняв команду перемикання.").font(.system(size: 11)).foregroundStyle(Palette.ember)
                         }
-                        hint("Лише в один бік: назад монітор перемикається його джойстиком або з пристрою на HDMI 1.")
+                        hint("Назад монітор слухається лише поки активний вхід цього Mac: якщо не відповідає, використайте джойстик монітора.")
                     }
                 }
                 .padding(.vertical, 8)

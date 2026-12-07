@@ -275,3 +275,27 @@ func ddcSetPacket(code: UInt8, value: UInt16, source: UInt8 = 0x51) -> [UInt8] {
     pkt.append(pkt.reduce(UInt8(0x6E) ^ source, ^))
     return pkt
 }
+
+// MARK: monitor input
+
+/// Standard VCP 0x60 input values.
+func monitorInputName(_ v: Int) -> String {
+    switch v {
+    case 0x0F: return "DisplayPort 1"
+    case 0x10: return "DisplayPort 2"
+    case 0x11: return "HDMI 1"
+    case 0x12: return "HDMI 2"
+    case 0x1B: return "USB-C"
+    default: return "вхід \(v)"
+    }
+}
+
+/// LG vendor command (VCP 0xF4) that selects the opposite side of the cable pair: from an HDMI input back to the Mac's own input,
+/// from anything else to HDMI 1. `macInput` is the last standard input value seen while it was not HDMI (what the Mac is plugged into).
+/// Vendor values: 0x90 HDMI 1, 0x91 HDMI 2, 0xD0 DisplayPort, 0xD1 USB-C / second DisplayPort.
+func lgSwitchTarget(current: Int?, macInput: Int) -> (value: UInt16, label: String, input: Int) {
+    if let c = current, c == 0x11 || c == 0x12 {
+        return (macInput == 0x0F ? 0xD0 : 0xD1, monitorInputName(macInput), macInput)
+    }
+    return (0x90, monitorInputName(0x11), 0x11)
+}

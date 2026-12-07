@@ -79,6 +79,13 @@ final class PowerStore: ObservableObject {
     private var lastBrightnessWrite = Date.distantPast
     private(set) var canSwitchInput = false       // an LG monitor answered, so the "hand over to HDMI 1" button is shown
     private(set) var switchFailed = false
+    private(set) var activeInput: Int?            // standard VCP 0x60 value, nil if the monitor did not say
+    private var macInput: Int {                   // the input the Mac is plugged into, remembered while it is the active one
+        get { UserDefaults.standard.object(forKey: "macMonitorInput") as? Int ?? 0x0F }
+        set { UserDefaults.standard.set(newValue, forKey: "macMonitorInput") }
+    }
+    /// What the switch button will do now.
+    var switchTarget: (value: UInt16, label: String, input: Int) { lgSwitchTarget(current: activeInput, macInput: macInput) }
     let keyboardLock = KeyboardLock()
     var lockRemaining: Int { max(Int(lockDeadline.timeIntervalSinceNow.rounded(.up)), 0) }
     private var lockDeadline = Date.distantPast      // the failsafe counts real time, not timer ticks
@@ -193,10 +200,13 @@ final class PowerStore: ObservableObject {
             let found = ExternalDisplay.services().compactMap { av in ExternalDisplay.read(av).map { (av: av, max: $0.max, cur: $0.current) } }
             self?.ddcDevices = found.map { (av: $0.av, max: $0.max) }
             let lg = !found.isEmpty && ExternalDisplay.hasLG()
+            let input = lg ? found.first.flatMap { ExternalDisplay.readInput($0.av) } : nil
             let percent = found.first.map { Double($0.cur) * 100 / Double($0.max) }
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.canSwitchInput = lg
+                self.activeInput = input
+                if let input, input != 0x11, input != 0x12 { self.macInput = input }
                 guard Date().timeIntervalSince(self.lastBrightnessWrite) > 2 else { self.objectWillChange.send(); return }   // a slider move is newer than this read
                 self.brightness = percent
                 self.objectWillChange.send()
@@ -204,14 +214,19 @@ final class PowerStore: ObservableObject {
         }
     }
 
-    /// Hands the screen to whatever is on HDMI 1. Shows a hint when no monitor accepted the command.
-    func switchMonitorToHdmi1() {
+    /// Switches to the opposite input (see `lgSwitchTarget`). Shows a hint when no monitor accepted the command.
+    func switchMonitorInput() {
         switchFailed = false
+        let target = switchTarget
         ddcQueue.async { [weak self] in
             guard let self else { return }
             var ok = false
-            for d in self.ddcDevices where ExternalDisplay.switchToHdmi1LG(d.av) { ok = true }
-            DispatchQueue.main.async { self.switchFailed = !ok; self.objectWillChange.send() }
+            for d in self.ddcDevices where ExternalDisplay.switchLG(d.av, value: target.value) { ok = true }
+            DispatchQueue.main.async {
+                self.switchFailed = !ok
+                if ok { self.activeInput = target.input }
+                self.objectWillChange.send()
+            }
         }
     }
 

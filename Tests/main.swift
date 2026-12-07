@@ -124,5 +124,11 @@ check(ddcSetPacket(code: 0x10, value: 50) == [0x84, 0x03, 0x10, 0x00, 0x32, 0x9A
 check(ddcSetPacket(code: 0xF4, value: 0x90, source: 0x50) == [0x84, 0x03, 0xF4, 0x00, 0x90, 0xDD], "ddc: LG HDMI 1 packet")
 check(ddcSetPacket(code: 0x10, value: 0x1234)[3...4] == [0x12, 0x34], "ddc: 16-bit value is big endian")
 
+// Opposite input: DisplayPort -> HDMI 1, HDMI -> back to the Mac's input.
+check(lgSwitchTarget(current: 0x0F, macInput: 0x0F).value == 0x90, "switch: from DisplayPort goes to HDMI 1")
+check(lgSwitchTarget(current: 0x11, macInput: 0x0F).value == 0xD0 && lgSwitchTarget(current: 0x11, macInput: 0x0F).label == "DisplayPort 1", "switch: from HDMI back to DisplayPort")
+check(lgSwitchTarget(current: 0x12, macInput: 0x1B).value == 0xD1, "switch: from HDMI 2 back to USB-C")
+check(lgSwitchTarget(current: nil, macInput: 0x0F).value == 0x90, "switch: unknown input goes to HDMI 1")
+
 print(failed == 0 ? "ALL PASSED" : "\(failed) FAILED")
 exit(failed == 0 ? 0 : 1)
